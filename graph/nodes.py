@@ -17,6 +17,6 @@ def triage_node(state: TicketState, runnable) -> dict:
 def retrieve_node(state: TicketState, store) -> dict:
     try:
         ids = retrieve(store, state["ticket"].description, TOP_K)
-        return {"ids": ids}
+        return {"retrieved_chunks": ids} # The list holds the runbook ids
     except Exception as exc:
         return {"error": [str(exc)], "needs_human": True}

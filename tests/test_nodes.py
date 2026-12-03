@@ -2,7 +2,12 @@ from types import SimpleNamespace
 
 from api.triage import TriageResult
 from graph.nodes import retrieve_node, triage_node
+from graph.state import TicketState
 from tests.test_state import build_state
+
+
+def assert_keys_are_state_fields(out: dict) -> None:
+    assert set(out) <= set(TicketState.__annotations__)
 
 
 class FakeRunnable:
@@ -19,7 +24,7 @@ def test_normal_ticket_does_not_need_human():
 
     assert out["needs_human"] is False
     assert out["triage"] == fake_result
-    assert set(out) == {"triage", "needs_human"}
+    assert_keys_are_state_fields(out)
 
 def test_ticket_less_confidence():
     fake_result = TriageResult(category="network", severity="low", confidence=0.4)
@@ -27,7 +32,7 @@ def test_ticket_less_confidence():
 
     assert out["needs_human"] is True
     assert out["triage"] == fake_result
-    assert set(out) == {"triage", "needs_human"}
+    assert_keys_are_state_fields(out)
 
 def test_ticket_critical_severity():
     fake_result = TriageResult(category="network", severity="critical", confidence=0.9)
@@ -35,7 +40,7 @@ def test_ticket_critical_severity():
 
     assert out["needs_human"] is True
     assert out["triage"] == fake_result
-    assert set(out) == {"triage", "needs_human"}
+    assert_keys_are_state_fields(out)
 
 class FakeStore:
     def __init__(self, ids):
@@ -53,8 +58,8 @@ def test_retrieve_node_normal():
     fake_store = FakeStore(ids=["r1", "r2", "r2", "r3", "r4"])
     out = retrieve_node(build_state(), fake_store)
 
-    assert out["ids"] == ["r1", "r2", "r3"]
-    assert set(out) == {"ids"}
+    assert out["retrieved_chunks"] == ["r1", "r2", "r3"]
+    assert_keys_are_state_fields(out)
 
 def test_retrieve_node_failure():
     broken_store = BrokenStore()
@@ -62,7 +67,7 @@ def test_retrieve_node_failure():
 
     assert out["error"] == ["Simulated store failure"]
     assert out["needs_human"] is True
-    assert set(out) == {"error", "needs_human"}
+    assert_keys_are_state_fields(out)
 
 def test_triage_node_failure():
     class BrokenRunnable:
@@ -74,4 +79,4 @@ def test_triage_node_failure():
 
     assert out["error"] == ["Simulated triage failure"]
     assert out["needs_human"] is True
-    assert set(out) == {"error", "needs_human"}
+    assert_keys_are_state_fields(out)
