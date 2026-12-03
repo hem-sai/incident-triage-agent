@@ -1,8 +1,8 @@
 from types import SimpleNamespace
 
 from api.triage import TriageResult
-from graph.nodes import retrieve_node, triage_node
-from graph.state import TicketState
+from graph.nodes import resolve_node, retrieve_node, triage_node
+from graph.state import Resolution, TicketState
 from tests.test_state import build_state
 
 
@@ -79,4 +79,77 @@ def test_triage_node_failure():
 
     assert out["error"] == ["Simulated triage failure"]
     assert out["needs_human"] is True
+    assert_keys_are_state_fields(out)
+
+
+def test_resolve_node_normal():
+    fake_result = Resolution(steps=["restart the router"], 
+                             cited_runbook_ids=["RB-001"], confidence=0.9)
+    fake_runnable = FakeRunnable(fake_result)
+    state = build_state()
+    state["retrieved_chunks"] = ["RB-001"]
+    runbooks = {"RB-001": "text"}
+
+    out = resolve_node(state, fake_runnable, runbooks)
+
+    assert out["resolution"] == fake_result
+    assert set(out) == {"resolution"}
+    assert_keys_are_state_fields(out)
+
+def test_resolve_node_low_confidence():
+    fake_result = Resolution(steps=["restart the router"], 
+                             cited_runbook_ids=["RB-001"], confidence=0.4)
+    fake_runnable = FakeRunnable(fake_result)
+    state = build_state()
+    state["retrieved_chunks"] = ["RB-001"]
+    runbooks = {"RB-001": "text"}
+
+    out = resolve_node(state, fake_runnable, runbooks)
+
+    assert out["resolution"] == fake_result
+    assert set(out) == {"resolution", "needs_human"}
+    assert out["needs_human"] is True
+    assert_keys_are_state_fields(out)
+
+def test_resolve_node_no_chunks():
+    class MustNotBeCalled:
+        def invoke(self, messages):
+            raise AssertionError("model was called with no runbooks")
+
+    state = build_state()
+    state["retrieved_chunks"] = []
+
+    out = resolve_node(state, MustNotBeCalled(), {})
+
+    assert out == {"needs_human": True}
+    assert_keys_are_state_fields(out)
+
+
+def test_resolve_node_error():
+    class BrokenRunnable:
+        def invoke(self, messages):
+            raise RuntimeError("Simulated resolve failure")
+
+    state = build_state()
+    state["retrieved_chunks"] = ["RB-001"]
+
+    out = resolve_node(state, BrokenRunnable(), {"RB-001": "text"})
+
+    assert out["error"] == ["Simulated resolve failure"]
+    assert out["needs_human"] is True
+    assert set(out) == {"error", "needs_human"}
+    assert_keys_are_state_fields(out)
+
+
+def test_resolve_node_missing_runbook():
+    fake_result = Resolution(steps=["restart the router"], 
+                             cited_runbook_ids=["RB-001"], confidence=0.9)
+    state = build_state()
+    state["retrieved_chunks"] = ["RB-999"]          # id not in runbooks
+
+    out = resolve_node(state, FakeRunnable(fake_result), {"RB-001": "text"})
+
+    assert len(out["error"]) == 1                    # the KeyError, caught
+    assert out["needs_human"] is True
+    assert "resolution" not in out
     assert_keys_are_state_fields(out)
