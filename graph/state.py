@@ -1,5 +1,3 @@
-# graph/state.py
-# one comment per field: which node WRITES it, and overwrite or append
 import operator
 from typing import Annotated, TypedDict
 

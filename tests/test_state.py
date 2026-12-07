@@ -21,12 +21,9 @@ def build_state() -> TicketState:
 
 def test_state_has_the_six_keys():
     state = build_state()
-    # compare set(state) with set(TicketState.__annotations__)
     assert set(state) == set(TicketState.__annotations__)
 
 
 def test_error_field_appends():
-    # TicketState.__annotations__["error"] is an Annotated[...] object.
-    # Its extras live in .__metadata__ (a tuple). Is operator.add inside it?
     check = TicketState.__annotations__["error"]
     assert operator.add in check.__metadata__
