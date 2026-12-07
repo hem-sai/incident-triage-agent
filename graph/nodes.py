@@ -25,9 +25,11 @@ def triage_node(state: TicketState, runnable) -> dict:
         return {"error": [str(exc)], "needs_human": True}
     
 
-def retrieve_node(state: TicketState, store) -> dict:
+def retrieve_node(state: TicketState, vector_store) -> dict:
+    # The parameter is NOT called `store`: 
+    # LangGraph injects its own `store` into nodes with that name.
     try:
-        ids = retrieve(store, state["ticket"].description, TOP_K)
+        ids = retrieve(vector_store, state["ticket"].description, TOP_K)
         return {"retrieved_chunks": ids} # The list holds the runbook ids
     except Exception as exc:
         return {"error": [str(exc)], "needs_human": True}
